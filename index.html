@@ -99,6 +99,13 @@ nav.tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;pa
 nav.tabs button.on{color:var(--accent)}
 svg{display:block}
 .row2{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ib{background:var(--surface);border:1.5px solid var(--accent);border-radius:18px;padding:12px;margin-bottom:18px}
+.ib-row{display:flex;align-items:center;gap:10px}
+.ib-row img{border-radius:11px;flex:none}
+.ib-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.ib-t span{font-size:.8rem;color:var(--muted)}
+.ib-x{flex:none;width:30px;height:30px;border-radius:50%;font-size:1.3rem;line-height:1;color:var(--muted)}
+.ib-how{margin:10px 2px 0;font-size:.9rem}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
@@ -239,8 +246,17 @@ function vLibrary(){
 
 let dip=null;
 const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;if(tab==='settings')render()});
-window.addEventListener('appinstalled',()=>{dip=null;if(tab==='settings')render()});
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e});
+window.addEventListener('appinstalled',()=>{dip=null;render()});
+let how=false,bannerOff=false;
+try{bannerOff=localStorage.getItem('daily5.ib')==='1'}catch(e){}
+const topLevel=()=>{try{return window.self===window.top}catch(e){return false}};
+function banner(){
+  if(standalone()||bannerOff||!topLevel())return '';
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  const steps=ios?'Safari-ում ներքևում սեղմիր <b>Share</b> (քառակուսի սլաքով), ապա ընտրիր <b>Add to Home Screen</b>։':'Chrome-ում վերևում սեղմիր <b>⋮</b>, ապա ընտրիր <b>Install app</b> կամ <b>Add to Home screen</b>։';
+  return `<div class="ib"><div class="ib-row"><img src="icons/icon-192.png" alt="" width="44" height="44"><div class="ib-t"><b>Daily5 հավելված</b><span>Ավելացրու հեռախոսիդ հիմնական էկրանին</span></div><button class="btn small" style="flex:none" data-act="install">Տեղադրել</button><button class="ib-x" data-act="bannerx" aria-label="Փակել">×</button></div>${how?`<p class="ib-how">${steps}</p>`:''}</div>`;
+}
 function installBlock(){
   if(standalone())return '';
   const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -259,12 +275,12 @@ function render(){
   clearInterval(tick);
   const app=document.getElementById('app');
   const tabs=document.getElementById('tabs');
-  if(!S.level){app.innerHTML=hdr()+vOnboard();tabs.innerHTML='';document.querySelector('nav.tabs').hidden=true;return}
+  if(!S.level){app.innerHTML=hdr()+banner()+vOnboard();tabs.innerHTML='';document.querySelector('nav.tabs').hidden=true;return}
   document.querySelector('nav.tabs').hidden=false;
   const active=tab==='quiz'?'today':tab;
   tabs.innerHTML=[['today','Այսօր'],['progress','Առաջընթաց'],['library','Գրադարան'],['settings','Կարգավոր.']].map(([k,n])=>`<button data-act="tab" data-v="${k}" class="${active===k?'on':''}">${ic[k]}${n}</button>`).join('');
   const v={today:vToday,quiz:vQuiz,progress:vProgress,library:vLibrary,settings:vSettings}[tab]();
-  app.innerHTML=hdr()+v;
+  app.innerHTML=hdr()+banner()+v;
   if(tab==='today'&&document.getElementById('cd'))tick=setInterval(()=>{const e=document.getElementById('cd');if(e)e.textContent=untilMidnight();if(S.lastDone!==today()){render()}},30000);
 }
 
@@ -273,7 +289,8 @@ document.addEventListener('click',e=>{
   const a=b.dataset.act,v=b.dataset.v;
   if(a==='start'||a==='setlevel'){S.level=v;S.batch=null;cur=0;viewed=new Set();if(a==='setlevel')tab='today';save()}
   else if(a==='tab'){tab=v;confirmReset=false}
-  else if(a==='install'){if(dip){dip.prompt();dip=null}}
+  else if(a==='install'){if(dip){dip.prompt();dip=null}else how=!how}
+  else if(a==='bannerx'){bannerOff=true;try{localStorage.setItem('daily5.ib','1')}catch(e){}}
   else if(a==='speak'){speak(v);return}
   else if(a==='prev'){cur=Math.max(0,cur-1)}
   else if(a==='next'){cur=Math.min(S.batch.length-1,cur+1)}
